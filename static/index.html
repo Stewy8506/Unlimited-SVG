@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unlimited SVG Studio</title>
+  <style>
+    :root {
+      --bg: #0e0e0f;
+      --surface: #171718;
+      --surface-2: #1f1f21;
+      --surface-3: #2a2a2d;
+      --pill-active: #343438;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-strong: rgba(255, 255, 255, 0.11);
+      --text: #f3f3f4;
+      --text-2: #a0a0a6;
+      --muted: #66666c;
+      --lime: #d2f167;
+      --lime-bg: rgba(210, 241, 103, 0.14);
+      --lime-bg-hover: rgba(210, 241, 103, 0.22);
+      --lime-border: rgba(210, 241, 103, 0.24);
+      --danger: #f26d6d;
+      --danger-bg: rgba(242, 109, 109, 0.1);
+      --danger-border: rgba(242, 109, 109, 0.22);
+      --radius-card: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Full-window drag overlay */
+    #windowDropOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(10, 10, 11, 0.86);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    #windowDropOverlay.active { display: flex; }
+    .drop-banner {
+      border: 1.5px dashed var(--lime);
+      background: var(--surface);
+      border-radius: 22px;
+      padding: 40px 56px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+    .drop-banner span {
+      display: block;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-2);
+      margin-top: 6px;
+    }
+
+    /* Top bar */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 26px;
+      max-width: 1720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+      border: 1.5px solid var(--text);
+      border-radius: 6px;
+      padding: 4px 9px;
+      line-height: 1;
+    }
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .status-pill {
+      font-size: 12.5px;
+      color: var(--text-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot.busy {
+      background: var(--lime);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    .dot.err { background: var(--danger); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    /* Main two-column layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 18px;
+      padding: 4px 26px 26px;
+      max-width: 1720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* Pill segmented controls */
+    .seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg button {
+      background: transparent;
+      border: none;
+      color: var(--text-2);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .seg button:hover:not(.active) { color: var(--text); }
+    .seg button.active {
+      background: var(--pill-active);
+      color: var(--text);
+    }
+
+    /* Inputs & selects */
+    select, input[type="text"] {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-family: var(--sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    select:hover, input[type="text"]:hover { border-color: var(--border-strong); }
+    select:focus, input[type="text"]:focus {
+      border-color: rgba(210, 241, 103, 0.4);
+      background: #232326;
+    }
+    input[type="text"]::placeholder { color: var(--muted); }
+
+    .model-row { display: flex; gap: 8px; }
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 7px 14px;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: var(--surface-3);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .hint code {
+      font-family: var(--mono);
+      color: var(--text-2);
+      font-size: 11px;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1px dashed rgba(255, 255, 255, 0.13);
+      border-radius: 14px;
+      background: var(--surface-2);
+      min-height: 184px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.15s, background 0.15s;
+      overflow: hidden;
+    }
+    .dropzone:hover {
+      border-color: rgba(255, 255, 255, 0.24);
+      background: #232326;
+    }
+    .dropzone.dragover {
+      border-color: var(--lime);
+      background: rgba(210, 241, 103, 0.05);
+    }
+    .drop-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface-3);
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .drop-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .dropzone img {
+      max-width: 100%;
+      max-height: 196px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .dropzone .meta {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+    .clear-img {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(14, 14, 15, 0.85);
+      color: var(--text-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      width: 26px;
+      height: 26px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .clear-img:hover { color: var(--text); }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Custom minimalist lime checkbox */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-2);
+      cursor: pointer;
+      user-select: none;
+      padding: 2px 0;
+    }
+    .checkbox-row:hover { color: var(--text); }
+    .checkbox-row input {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .checkbox-row input:checked {
+      background: var(--lime-bg);
+      border-color: var(--lime);
+    }
+    .checkbox-row input:checked::after {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 2px;
+      width: 4px;
+      height: 8px;
+      border: solid var(--lime);
+      border-width: 0 1.8px 1.8px 0;
+      transform: rotate(42deg);
+    }
+
+    /* Primary & secondary pills */
+    .btn-primary {
+      width: 100%;
+      padding: 13px 18px;
+      border: 1px solid var(--lime-border);
+      border-radius: var(--radius-pill);
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--lime);
+      background: var(--lime-bg);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.08s, opacity 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--lime-bg-hover); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.99); }
+    .btn-primary:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      color: var(--text-2);
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+
+    .btn-continue {
+      width: 100%;
+      padding: 11px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-pill);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-3);
+      cursor: pointer;
+      display: none;
+    }
+    .btn-continue.visible { display: block; }
+    .btn-continue:hover { background: var(--pill-active); }
+
+    .btn-stop {
+      width: 100%;
+      padding: 10px 16px;
+      border: 1px solid var(--danger-border);
+      border-radius: var(--radius-pill);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--danger);
+      background: var(--danger-bg);
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-stop:hover:not(:disabled) { background: rgba(242, 109, 109, 0.18); }
+    .btn-stop:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    /* Right output workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-height: 640px;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 3px;
+    }
+    .tab {
+      background: transparent;
+      border: none;
+      color: var(--text-2);
+      border-radius: 9px;
+      padding: 6px 14px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab:hover:not(.active) { color: var(--text); }
+    .tab.active {
+      background: var(--pill-active);
+      color: var(--text);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .actions select {
+      width: auto;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      color: var(--text-2);
+    }
+
+    .stage-wrapper {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      min-height: 520px;
+    }
+    .stage-wrapper.split-mode {
+      grid-template-columns: 1fr 1fr;
+    }
+    @media (max-width: 1180px) {
+      .stage-wrapper.split-mode { grid-template-columns: 1fr; }
+    }
+
+    .canvas-stage {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: auto;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 500px;
+    }
+    /* Matte neutral monochrome checker */
+    .bg-checker {
+      background-color: #121213;
+      background-image:
+        linear-gradient(45deg, #19191b 25%, transparent 25%),
+        linear-gradient(-45deg, #19191b 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #19191b 75%),
+        linear-gradient(-45deg, transparent 75%, #19191b 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    .bg-white { background: #f8f8f8; }
+    .bg-dark { background: #0a0a0b; }
+
+    #svgPreview {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #svgZoomBox {
+      transform-origin: center center;
+      transition: transform 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #svgZoomBox svg {
+      max-width: 100%;
+      max-height: 70vh;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+    .placeholder {
+      color: var(--muted);
+      font-size: 13.5px;
+      text-align: center;
+      padding: 24px;
+      max-width: 340px;
+      line-height: 1.5;
+    }
+
+    .code-stage {
+      display: none;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #111112;
+      min-height: 500px;
+    }
+    #codePane {
+      width: 100%;
+      height: 100%;
+      min-height: 500px;
+      background: transparent;
+      color: #d8d8dc;
+      border: none;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      resize: none;
+      outline: none;
+    }
+
+    .replay-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .replay-bar.visible { display: flex; }
+    .replay-bar input[type="range"] {
+      flex: 1;
+      accent-color: var(--lime);
+    }
+
+    .icon-btn.active-tool {
+      background: var(--lime-bg);
+      color: var(--lime);
+      border-color: var(--lime-border);
+    }
+    .region-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--lime-border);
+      border-radius: 12px;
+      font-size: 12.5px;
+      color: var(--text-2);
+    }
+    .region-bar.visible { display: flex; }
+    #svgZoomBox { position: relative; }
+    #regionOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      cursor: crosshair;
+      display: none;
+    }
+    #regionOverlay.active { display: block; }
+    #regionBox {
+      position: absolute;
+      border: 1.5px dashed var(--lime);
+      background: rgba(210, 241, 103, 0.12);
+      pointer-events: none;
+      display: none;
+    }
+
+    .telemetry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 2px 0;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .telemetry code {
+      font-family: var(--mono);
+      color: var(--lime);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="windowDropOverlay">
+    <div class="drop-banner">
+      Drop image to load
+      <span>Padded onto a 2048 × 2048 gray canvas without tiling</span>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <span class="brand-mark">UNLIMITED SVG</span>
+      <span class="brand-sub">2048² Un-tiled · Local MLX</span>
+    </div>
+    <div class="status-pill">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Controls -->
+    <section class="card">
+      <div>
+        <div class="label-row"><span>Backend</span></div>
+        <div class="seg" id="backendSeg">
+          <button type="button" data-backend="mlx" class="active">Direct MLX</button>
+          <button type="button" data-backend="lmstudio">LM Studio :1234</button>
+        </div>
+      </div>
+
+      <div id="mlxModelBlock">
+        <div class="label-row">
+          <span>Model</span>
+          <span id="modelsCount">Scanning…</span>
+        </div>
+        <div class="model-row">
+          <select id="modelSelect"></select>
+          <button type="button" class="icon-btn" id="refreshModelsBtn" title="Rescan ~/.lmstudio/models">↻</button>
+        </div>
+        <div style="margin-top: 8px;">
+          <input type="text" id="customModelInput" placeholder="Custom local path or HF repo…" />
+        </div>
+        <div class="hint" id="modelsHint" style="margin-top: 6px;">
+          Scanning <code>/Users/anv./.lmstudio/models</code>
+        </div>
+      </div>
+
+      <div id="lmstudioBlock" style="display: none;">
+        <div class="label-row">
+          <span>LM Studio Server</span>
+          <span id="lmsStatusBadge">Checking…</span>
+        </div>
+        <div class="model-row">
+          <input type="text" id="lmsUrlInput" value="http://127.0.0.1:1234" />
+          <button type="button" class="icon-btn" id="checkLmsBtn">Check</button>
+        </div>
+        <div style="margin-top: 8px;">
+          <select id="lmsModelSelect"></select>
+        </div>
+        <div class="hint" style="margin-top: 6px;">
+          Set Prompt Template to <b>Manual / Raw</b> (empty prefixes) in LM Studio.
+        </div>
+      </div>
+
+      <div>
+        <div class="label-row"><span>Input Image</span><span>2048² canvas</span></div>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden />
+          <div id="dropPrompt">
+            <div class="drop-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <path d="m21 15-5-5L5 21"></path>
+              </svg>
+            </div>
+            <div class="drop-title">Drop image, paste (⌘V), or browse</div>
+            <div class="hint">PNG · JPG · WEBP</div>
+          </div>
+          <img id="inputPreview" style="display: none;" alt="Input preview" />
+          <div class="meta" id="imgMeta" style="display: none;"></div>
+          <button type="button" class="clear-img" id="clearImgBtn" style="display: none;">✕</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div>
+          <div class="label-row"><span>Temp</span></div>
+          <div class="seg" id="tempSeg">
+            <button type="button" data-temp="0" class="active">0</button>
+            <button type="button" data-temp="0.3">0.3</button>
+            <button type="button" data-temp="0.5">0.5</button>
+            <button type="button" data-temp="0.8">0.8</button>
+          </div>
+        </div>
+        <div>
+          <div class="label-row"><span>Take</span></div>
+          <select id="takeSelect">
+            <option value="12288" selected>Auto · ~12k</option>
+            <option value="4096">4,096</option>
+            <option value="8192">8,192</option>
+            <option value="12288">12,288</option>
+            <option value="16384">16,384</option>
+            <option value="30000">30,000 (Single)</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="autoContinueChk" checked />
+        <span>Auto-continue takes</span>
+      </label>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="enhanceChk" />
+        <span>Enhance low-res edges (&lt;1024px)</span>
+      </label>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 2px;">
+        <button type="button" class="btn-primary" id="vectorizeBtn" disabled>Vectorize →</button>
+        <button type="button" class="btn-continue" id="continueBtn">Continue next take →</button>
+        <button type="button" class="btn-continue" id="refineBtn">Refine / Add Detail +</button>
+        <button type="button" class="btn-continue" id="undoRefineBtn">↩ Undo last refine</button>
+        <button type="button" class="btn-stop" id="stopBtn" disabled>Stop</button>
+      </div>
+    </section>
+
+    <!-- Right Workspace -->
+    <section class="card workspace">
+      <div class="toolbar">
+        <div class="tabs" id="viewTabs">
+          <button type="button" class="tab active" data-mode="preview">Preview</button>
+          <button type="button" class="tab" data-mode="code">Code</button>
+          <button type="button" class="tab" data-mode="split">Split</button>
+          <button type="button" class="tab" data-mode="replay">Replay</button>
+        </div>
+        <div class="actions">
+          <button type="button" class="icon-btn" id="regionModeBtn" disabled title="Drag a box on the SVG to run a high-res 2048² detail pass">Region Detail</button>
+          <button type="button" class="icon-btn" id="zoomOutBtn" title="Zoom out">−</button>
+          <button type="button" class="icon-btn" id="zoomResetBtn" title="Reset zoom">100%</button>
+          <button type="button" class="icon-btn" id="zoomInBtn" title="Zoom in">+</button>
+          <select id="bgSelect">
+            <option value="bg-checker" selected>Checker</option>
+            <option value="bg-white">White</option>
+            <option value="bg-dark">Black</option>
+          </select>
+          <button type="button" class="icon-btn active-tool" id="cropAspectBtn" title="Crop square 1024² viewBox back to original image aspect ratio">Crop Aspect</button>
+          <button type="button" class="icon-btn" id="minifyBtn" title="Minify whitespace & round coordinates on Copy/Download">Minify</button>
+          <button type="button" class="icon-btn" id="copyBtn">Copy</button>
+          <button type="button" class="icon-btn" id="downloadBtn">Download</button>
+        </div>
+      </div>
+
+      <div class="region-bar" id="regionBar">
+        <span id="regionBarText">Drag a box over the face, eyes, or any area to run a fresh 2048² detail pass.</span>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="icon-btn active-tool" id="runRegionBtn" disabled>Run Detail Pass →</button>
+          <button type="button" class="icon-btn" id="cancelRegionBtn">Cancel</button>
+        </div>
+      </div>
+
+      <div class="replay-bar" id="replayBar">
+        <button type="button" class="icon-btn" id="replayPlayBtn">▶ Play</button>
+        <input type="range" id="replaySlider" min="0" max="0" value="0" />
+        <span id="replayLabel">0 / 0</span>
+      </div>
+
+      <div class="stage-wrapper" id="stageWrapper">
+        <div class="canvas-stage bg-checker" id="canvasStage">
+          <div id="svgPreview">
+            <div id="svgZoomBox">
+              <div id="svgContent"><div class="placeholder">Drop an image anywhere to start — the SVG streams live here.</div></div>
+              <div id="regionOverlay"><div id="regionBox"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="code-stage" id="codeStage">
+          <textarea id="codePane" spellcheck="false" placeholder="<svg ..."></textarea>
+        </div>
+      </div>
+
+      <div class="telemetry">
+        <div id="telemetryLeft">Idle</div>
+        <div id="telemetryRight"><code>output.svg</code> · 0 bytes</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      backend: "mlx",
+      temp: 0.0,
+      viewMode: "preview",
+      zoom: 1.0,
+      imageId: null,
+      imageFilename: "output.svg",
+      currentJobId: null,
+      running: false,
+      rawText: "",
+      snapshots: [],
+      replayTimer: null,
+      lastTake: 0,
+      canContinue: false,
+      prevSvg: null,
+      lastFile: null,
+      origWidth: null,
+      origHeight: null,
+      cropAspect: true,
+      minifyExport: false,
+      regionMode: false,
+      selectedCrop: null,
+      codeAutoScroll: true,
+      abortController: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function setStatus(text, kind = "ok") {
+      $("statusText").textContent = text;
+      const dot = $("statusDot");
+      dot.className = "dot" + (kind === "busy" ? " busy" : kind === "err" ? " err" : "");
+    }
+
+    function updateButtons() {
+      const hasCompleteSvg = /<\/svg>/i.test(state.rawText);
+      $("vectorizeBtn").disabled = state.running || !state.imageId;
+      $("stopBtn").disabled = !state.running;
+      $("continueBtn").classList.toggle("visible", !state.running && state.canContinue && !!state.imageId);
+      $("refineBtn").classList.toggle("visible", !state.running && hasCompleteSvg && !!state.imageId);
+      $("undoRefineBtn").classList.toggle("visible", !state.running && !!state.prevSvg);
+      $("regionModeBtn").disabled = state.running || !hasCompleteSvg || !state.imageId;
+      $("runRegionBtn").disabled = state.running || !state.selectedCrop;
+    }
+
+    function setRegionMode(enabled) {
+      state.regionMode = enabled;
+      if (enabled && state.viewMode !== "preview" && state.viewMode !== "split") {
+        setViewMode("preview");
+      }
+      $("regionModeBtn").classList.toggle("active-tool", enabled);
+      $("regionBar").classList.toggle("visible", enabled);
+      $("regionOverlay").classList.toggle("active", enabled);
+      if (!enabled) {
+        state.selectedCrop = null;
+        $("regionBox").style.display = "none";
+        $("regionBarText").textContent = "Drag a box over the face, eyes, or any area to run a fresh 2048² detail pass.";
+      }
+      updateButtons();
+    }
+
+    function setZoom(z) {
+      state.zoom = Math.max(0.25, Math.min(4.0, z));
+      $("svgZoomBox").style.transform = `scale(${state.zoom})`;
+      $("zoomResetBtn").textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      stopReplayPlayback();
+      [...$("viewTabs").children].forEach((b) =>
+        b.classList.toggle("active", b.dataset.mode === mode)
+      );
+
+      const wrapper = $("stageWrapper");
+      const preview = $("canvasStage");
+      const code = $("codeStage");
+      const replayBar = $("replayBar");
+
+      wrapper.classList.toggle("split-mode", mode === "split");
+      replayBar.classList.toggle("visible", mode === "replay");
+
+      if (mode === "preview" || mode === "replay") {
+        preview.style.display = "flex";
+        code.style.display = "none";
+      } else if (mode === "code") {
+        preview.style.display = "none";
+        code.style.display = "block";
+      } else if (mode === "split") {
+        preview.style.display = "flex";
+        code.style.display = "block";
+      }
+
+      if (mode === "replay") {
+        syncReplaySlider();
+      } else {
+        renderSvgText(state.rawText);
+      }
+    }
+
+    function activeModel() {
+      if (state.backend === "mlx") {
+        const custom = $("customModelInput").value.trim();
+        return custom || $("modelSelect").value;
+      }
+      return $("lmsModelSelect").value;
+    }
+
+    function buildRenderableSvg(raw) {
+      const start = raw.search(/<svg\b/i);
+      if (start === -1) return "";
+      let frag = raw.slice(start);
+      const endMatch = frag.match(/<\/svg>/i);
+      if (endMatch) {
+        return frag.slice(0, endMatch.index + endMatch[0].length);
+      }
+      const lastGt = frag.lastIndexOf(">");
+      if (lastGt === -1) return "";
+      frag = frag.slice(0, lastGt + 1);
+      return frag + "</svg>";
+    }
+
+    function cropSvgToAspect(svgMarkup, origW, origH) {
+      if (!svgMarkup || !origW || !origH || origW === origH) return svgMarkup;
+      const scale = 1024 / Math.max(origW, origH);
+      const cw = +(origW * scale).toFixed(2);
+      const ch = +(origH * scale).toFixed(2);
+      const ox = +((1024 - cw) / 2).toFixed(2);
+      const oy = +((1024 - ch) / 2).toFixed(2);
+
+      let out = svgMarkup.replace(/<svg\b([^>]*)>/i, (full, attrs) => {
+        let next = attrs;
+        if (/\bviewBox\s*=/i.test(next)) {
+          next = next.replace(/\bviewBox\s*=\s*["'][^"']*["']/i, `viewBox="${ox} ${oy} ${cw} ${ch}"`);
+        } else {
+          next += ` viewBox="${ox} ${oy} ${cw} ${ch}"`;
+        }
+        if (/\bwidth\s*=/i.test(next)) {
+          next = next.replace(/\bwidth\s*=\s*["'][^"']*["']/i, `width="${cw}"`);
+        }
+        if (/\bheight\s*=/i.test(next)) {
+          next = next.replace(/\bheight\s*=\s*["'][^"']*["']/i, `height="${ch}"`);
+        }
+        return `<svg${next}>`;
+      });
+
+      // Strip full-canvas gray padding <rect> (e.g. #7f7f7f / #808080 / rgb(127,127,127))
+      out = out.replace(
+        /<rect\b[^>]*\bwidth\s*=\s*["']?(?:1024|100%)["']?[^>]*\bheight\s*=\s*["']?(?:1024|100%)["']?[^>]*\bfill\s*=\s*["']?(?:#7[e-f]7[e-f]7[e-f]|#808080|rgb\(\s*12[6-8]\s*,\s*12[6-8]\s*,\s*12[6-8]\s*\))["']?[^>]*\/?>/i,
+        ""
+      );
+      return out;
+    }
+
+    function minifySvg(svgMarkup) {
+      if (!svgMarkup) return svgMarkup;
+      return svgMarkup
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/(\d+)\.(\d{2,})/g, (_, a, b) => {
+          const rounded = Number(`${a}.${b}`).toFixed(1);
+          return rounded.endsWith(".0") ? rounded.slice(0, -2) : rounded;
+        })
+        .replace(/>\s+</g, "><")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    }
+
+    function getExportSvg(raw = state.rawText) {
+      let out = raw;
+      if (state.cropAspect && state.origWidth && state.origHeight) {
+        out = cropSvgToAspect(out, state.origWidth, state.origHeight);
+      }
+      if (state.minifyExport) {
+        out = minifySvg(out);
+      }
+      return out;
+    }
+
+    function renderSvgText(text) {
+      let svgMarkup = buildRenderableSvg(text);
+      if (svgMarkup) {
+        if (state.cropAspect && state.origWidth && state.origHeight) {
+          svgMarkup = cropSvgToAspect(svgMarkup, state.origWidth, state.origHeight);
+        }
+        $("svgContent").innerHTML = svgMarkup;
+      }
+    }
+
+    function syncReplaySlider() {
+      const maxIdx = Math.max(0, state.snapshots.length - 1);
+      const slider = $("replaySlider");
+      slider.max = maxIdx;
+      slider.value = maxIdx;
+      $("replayLabel").textContent = state.snapshots.length
+        ? `${maxIdx + 1} / ${state.snapshots.length}`
+        : "0 / 0";
+      if (state.snapshots.length) {
+        renderSvgText(state.snapshots[maxIdx]);
+      }
+    }
+
+    function stopReplayPlayback() {
+      if (state.replayTimer) {
+        clearInterval(state.replayTimer);
+        state.replayTimer = null;
+      }
+      $("replayPlayBtn").textContent = "▶ Play";
+    }
+
+    let renderTimer = null;
+    let lastSnapshotLen = 0;
+    function scheduleRender(immediate = false) {
+      const doRender = () => {
+        if (state.viewMode !== "replay") {
+          renderSvgText(state.rawText);
+        }
+        const codeEl = $("codePane");
+        codeEl.value = state.rawText;
+        if (state.codeAutoScroll) {
+          codeEl.scrollTop = codeEl.scrollHeight;
+        }
+        const exportOut = getExportSvg(state.rawText);
+        const bytes = new Blob([exportOut]).size;
+        const tags = [];
+        if (state.cropAspect && state.origWidth && state.origHeight && state.origWidth !== state.origHeight) {
+          tags.push("cropped");
+        }
+        if (state.minifyExport) tags.push("minified");
+        const suffix = tags.length ? ` (${tags.join(" · ")})` : "";
+        $("telemetryRight").innerHTML = `<code>${state.imageFilename.replace(/\.[^.]+$/, "")}.svg</code> · ${bytes.toLocaleString()} bytes${suffix}`;
+
+        if (state.rawText.length - lastSnapshotLen >= 250 || immediate) {
+          if (state.rawText.includes("<svg")) {
+            state.snapshots.push(state.rawText);
+            lastSnapshotLen = state.rawText.length;
+            if (state.viewMode === "replay") syncReplaySlider();
+          }
+        }
+      };
+      if (immediate) {
+        clearTimeout(renderTimer);
+        renderTimer = null;
+        doRender();
+        return;
+      }
+      if (!renderTimer) {
+        renderTimer = setTimeout(() => {
+          renderTimer = null;
+          doRender();
+        }, 90);
+      }
+    }
+
+    async function loadLocalModels() {
+      $("modelsCount").textContent = "Scanning…";
+      try {
+        const res = await fetch("/api/models");
+        const data = await res.json();
+        const select = $("modelSelect");
+        select.innerHTML = "";
+
+        const mlxModels = data.models.filter((m) => m.format === "mlx");
+        const ggufModels = data.models.filter((m) => m.format === "gguf" && m.is_unlimited_svg);
+
+        if (mlxModels.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = data.recommended_hf_repo;
+          opt.textContent = `HF Download: ${data.recommended_hf_repo}`;
+          select.appendChild(opt);
+          $("modelsCount").textContent = "0 local MLX";
+          $("modelsHint").innerHTML = ggufModels.length
+            ? `Found GGUF in <code>${data.models_dir}</code>; direct MLX needs MLX weights or <code>${data.recommended_hf_repo}</code>.`
+            : `No local MLX folder found. Default downloads <code>${data.recommended_hf_repo}</code>.`;
+        } else {
+          for (const m of mlxModels) {
+            const opt = document.createElement("option");
+            opt.value = m.path;
+            const star = m.is_unlimited_svg ? "★ " : "";
+            opt.textContent = `${star}${m.name} (${m.size_gb} GB)`;
+            select.appendChild(opt);
+          }
+          $("modelsCount").textContent = `${mlxModels.length} found`;
+          $("modelsHint").innerHTML = `From <code>${data.models_dir}</code>`;
+        }
+      } catch (err) {
+        $("modelsCount").textContent = "Scan error";
+      }
+    }
+
+    async function checkLmStudio() {
+      const url = $("lmsUrlInput").value.trim();
+      $("lmsStatusBadge").textContent = "Checking…";
+      try {
+        const res = await fetch(`/api/lmstudio/status?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        const sel = $("lmsModelSelect");
+        sel.innerHTML = "";
+        if (data.online) {
+          $("lmsStatusBadge").textContent = `Online (${data.models.length})`;
+          for (const id of data.models) {
+            const opt = document.createElement("option");
+            opt.value = id;
+            opt.textContent = id;
+            sel.appendChild(opt);
+          }
+          if (!data.models.length) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "No model loaded in LM Studio";
+            sel.appendChild(opt);
+          }
+        } else {
+          $("lmsStatusBadge").textContent = "Offline";
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "LM Studio server offline";
+          sel.appendChild(opt);
+        }
+      } catch {
+        $("lmsStatusBadge").textContent = "Offline";
+      }
+    }
+
+    async function handleImageFile(file) {
+      if (!file) return;
+      state.lastFile = file;
+      setStatus("Preparing 2048² canvas…", "busy");
+      const form = new FormData();
+      form.append("file", file);
+      form.append("enhance", $("enhanceChk").checked ? "true" : "false");
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+
+        state.imageId = data.image_id;
+        state.imageFilename = data.filename || "output.svg";
+        state.origWidth = data.orig_width || null;
+        state.origHeight = data.orig_height || null;
+        state.canContinue = false;
+        setRegionMode(false);
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          $("inputPreview").src = e.target.result;
+          $("inputPreview").style.display = "block";
+          $("dropPrompt").style.display = "none";
+          $("clearImgBtn").style.display = "flex";
+          const enhTag = data.enhanced ? " · enhanced" : "";
+          $("imgMeta").textContent = `${data.filename} · ${data.orig_width}×${data.orig_height}${enhTag}`;
+          $("imgMeta").style.display = "block";
+        };
+        reader.readAsDataURL(file);
+        setStatus("Ready", "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      }
+      updateButtons();
+    }
+
+    async function startVectorize(mode = "fresh") {
+      const isContinue = mode === "continue";
+      const isRefine = mode === "refine";
+      const model = activeModel();
+      if (!model) {
+        setStatus("Select a model first", "err");
+        return;
+      }
+
+      setRegionMode(false);
+      let tempToUse = state.temp;
+      if (isRefine) {
+        state.prevSvg = state.rawText;
+        const stripped = state.rawText.replace(/<\/svg>\s*$/i, "").trimEnd();
+        state.rawText = stripped + "\n  <path ";
+        if (tempToUse === 0) tempToUse = 0.6;
+        state.codeAutoScroll = true;
+        scheduleRender(true);
+      } else if (!isContinue) {
+        state.rawText = "";
+        state.prevSvg = null;
+        state.snapshots = [];
+        lastSnapshotLen = 0;
+        state.lastTake = 0;
+        state.codeAutoScroll = true;
+        $("svgContent").innerHTML = '<div class="placeholder">Streaming SVG…</div>';
+        $("codePane").value = "";
+      }
+
+      state.running = true;
+      state.canContinue = false;
+      state.currentJobId = null;
+      updateButtons();
+      setStatus(
+        isRefine
+          ? `Refining detail (temp ${tempToUse})…`
+          : isContinue
+            ? "Continuing take…"
+            : "Starting…",
+        "busy"
+      );
+
+      const payload = {
+        image_id: state.imageId,
+        backend: state.backend,
+        model,
+        lmstudio_url: $("lmsUrlInput").value.trim(),
+        temperature: tempToUse,
+        take_tokens: parseInt($("takeSelect").value, 10),
+        auto_continue: $("autoContinueChk").checked,
+        max_total_tokens: 30000,
+        partial_svg: isContinue || isRefine ? state.rawText : "",
+        starting_take: isContinue || isRefine ? state.lastTake + 1 : 1,
+      };
+
+      const controller = new AbortController();
+      state.abortController = controller;
+
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const rawJson = line.slice(5).trim();
+            if (!rawJson) continue;
+            const ev = JSON.parse(rawJson);
+
+            if (ev.type === "job") {
+              state.currentJobId = ev.job_id;
+            } else if (ev.type === "status") {
+              setStatus(ev.message, "busy");
+              $("telemetryLeft").textContent = ev.message;
+            } else if (ev.type === "take_start") {
+              state.lastTake = ev.take;
+              const verb = ev.resumed ? "Continuing" : "Generating";
+              setStatus(`${verb} Take ${ev.take}…`, "busy");
+              $("telemetryLeft").textContent = `Take ${ev.take} · budget ${ev.budget.toLocaleString()} tok`;
+            } else if (ev.type === "delta") {
+              state.rawText += ev.text;
+              scheduleRender(false);
+              const kvTag = ev.cached_tokens > 0 ? ` · KV ${ev.cached_tokens.toLocaleString()}` : "";
+              $("telemetryLeft").textContent =
+                `Take ${ev.take}${kvTag} · ${ev.total_tokens.toLocaleString()} tok · ${ev.tok_s} tok/s`;
+            } else if (ev.type === "take_end") {
+              scheduleRender(true);
+            } else if (ev.type === "done") {
+              state.rawText = ev.svg || ev.raw || state.rawText;
+              state.canContinue = !!ev.can_continue;
+              scheduleRender(true);
+              if (ev.complete) {
+                setStatus(`Complete · ${ev.takes} take(s) · ${ev.elapsed_s}s`, "ok");
+              } else if (ev.stopped) {
+                setStatus(`Stopped · ${ev.total_tokens.toLocaleString()} tok`, "ok");
+              } else if (ev.can_continue) {
+                setStatus(`Take ${ev.takes} paused — continue when ready`, "ok");
+              } else {
+                setStatus(`Incomplete (${ev.total_tokens.toLocaleString()} tok)`, "err");
+              }
+              $("telemetryLeft").textContent =
+                `${ev.takes} take(s) · ${ev.total_tokens.toLocaleString()} tok · ${ev.elapsed_s}s`;
+            } else if (ev.type === "error") {
+              setStatus(`Error`, "err");
+              $("telemetryLeft").textContent = ev.message;
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setStatus(`Error`, "err");
+          $("telemetryLeft").textContent = err.message;
+        }
+      } finally {
+        state.running = false;
+        state.currentJobId = null;
+        state.abortController = null;
+        updateButtons();
+      }
+    }
+
+    async function stopGeneration() {
+      if (state.currentJobId) {
+        fetch(`/api/stop/${state.currentJobId}`, { method: "POST" }).catch(() => {});
+      }
+      if (state.abortController) {
+        state.abortController.abort();
+      }
+      setStatus("Stopping…", "ok");
+    }
+
+    $("backendSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.backend = btn.dataset.backend;
+      [...$("backendSeg").children].forEach((b) => b.classList.toggle("active", b === btn));
+      $("mlxModelBlock").style.display = state.backend === "mlx" ? "block" : "none";
+      $("lmstudioBlock").style.display = state.backend === "lmstudio" ? "block" : "none";
+      if (state.backend === "lmstudio") checkLmStudio();
+    });
+
+    $("tempSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      state.temp = parseFloat(btn.dataset.temp);
+      [...$("tempSeg").children].forEach((b) => b.classList.toggle("active", b === btn));
+    });
+
+    $("viewTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      setViewMode(btn.dataset.mode);
+    });
+
+    $("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom - 0.2));
+    $("zoomResetBtn").addEventListener("click", () => setZoom(1.0));
+    $("zoomInBtn").addEventListener("click", () => setZoom(state.zoom + 0.2));
+
+    $("replaySlider").addEventListener("input", (e) => {
+      stopReplayPlayback();
+      const idx = parseInt(e.target.value, 10);
+      if (state.snapshots[idx]) {
+        renderSvgText(state.snapshots[idx]);
+        $("replayLabel").textContent = `${idx + 1} / ${state.snapshots.length}`;
+      }
+    });
+
+    $("replayPlayBtn").addEventListener("click", () => {
+      if (state.replayTimer) {
+        stopReplayPlayback();
+        return;
+      }
+      if (!state.snapshots.length) return;
+      let idx = parseInt($("replaySlider").value, 10);
+      if (idx >= state.snapshots.length - 1) idx = 0;
+      $("replayPlayBtn").textContent = "❚❚ Pause";
+      state.replayTimer = setInterval(() => {
+        $("replaySlider").value = idx;
+        $("replayLabel").textContent = `${idx + 1} / ${state.snapshots.length}`;
+        renderSvgText(state.snapshots[idx]);
+        idx++;
+        if (idx >= state.snapshots.length) stopReplayPlayback();
+      }, 80);
+    });
+
+    $("refreshModelsBtn").addEventListener("click", loadLocalModels);
+    $("checkLmsBtn").addEventListener("click", checkLmStudio);
+
+    $("dropzone").addEventListener("click", (e) => {
+      if (e.target === $("clearImgBtn")) return;
+      $("fileInput").click();
+    });
+    $("fileInput").addEventListener("change", (e) => handleImageFile(e.target.files[0]));
+    $("clearImgBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.imageId = null;
+      state.canContinue = false;
+      $("fileInput").value = "";
+      $("inputPreview").style.display = "none";
+      $("imgMeta").style.display = "none";
+      $("clearImgBtn").style.display = "none";
+      $("dropPrompt").style.display = "block";
+      updateButtons();
+    });
+
+    let dragDepth = 0;
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragDepth++;
+      $("windowDropOverlay").classList.add("active");
+    });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) $("windowDropOverlay").classList.remove("active");
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      $("windowDropOverlay").classList.remove("active");
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith("image/")) handleImageFile(file);
+    });
+
+    window.addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          handleImageFile(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    async function runRegionDetailPass() {
+      const model = activeModel();
+      if (!model || !state.selectedCrop || !state.imageId) return;
+
+      const crop = state.selectedCrop;
+      state.prevSvg = state.rawText;
+      setRegionMode(false);
+      state.running = true;
+      state.currentJobId = null;
+      updateButtons();
+      setStatus("Running 2048² Region Detail pass…", "busy");
+
+      const payload = {
+        image_id: state.imageId,
+        backend: state.backend,
+        model,
+        lmstudio_url: $("lmsUrlInput").value.trim(),
+        temperature: state.temp === 0 ? 0.3 : state.temp,
+        take_tokens: parseInt($("takeSelect").value, 10),
+        auto_continue: $("autoContinueChk").checked,
+        max_total_tokens: 30000,
+        base_svg: state.rawText,
+        crop,
+      };
+
+      const controller = new AbortController();
+      state.abortController = controller;
+
+      try {
+        const res = await fetch("/api/generate-region", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const rawJson = line.slice(5).trim();
+            if (!rawJson) continue;
+            const ev = JSON.parse(rawJson);
+            if (ev.type === "job") {
+              state.currentJobId = ev.job_id;
+            } else if (ev.type === "status") {
+              setStatus(ev.message, "busy");
+              $("telemetryLeft").textContent = ev.message;
+            } else if (ev.type === "delta") {
+              $("telemetryLeft").textContent =
+                `Region Detail · Take ${ev.take} · ${ev.total_tokens.toLocaleString()} tok · ${ev.tok_s} tok/s`;
+            } else if (ev.type === "done") {
+              state.rawText = ev.svg || state.rawText;
+              scheduleRender(true);
+              setStatus(`Region Detail merged · ${ev.total_tokens.toLocaleString()} tok · ${ev.elapsed_s}s`, "ok");
+              $("telemetryLeft").textContent =
+                `Region Detail · ${ev.total_tokens.toLocaleString()} tok · ${ev.elapsed_s}s`;
+            } else if (ev.type === "error") {
+              setStatus("Error", "err");
+              $("telemetryLeft").textContent = ev.message;
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setStatus("Error", "err");
+          $("telemetryLeft").textContent = err.message;
+        }
+      } finally {
+        state.running = false;
+        state.currentJobId = null;
+        state.abortController = null;
+        updateButtons();
+      }
+    }
+
+    $("regionModeBtn").addEventListener("click", () => setRegionMode(!state.regionMode));
+    $("cancelRegionBtn").addEventListener("click", () => setRegionMode(false));
+    $("runRegionBtn").addEventListener("click", runRegionDetailPass);
+    $("enhanceChk").addEventListener("change", () => {
+      if (state.lastFile && !state.running) handleImageFile(state.lastFile);
+    });
+
+    // Interactive region drag-select over rendered SVG
+    let dragStart = null;
+    $("regionOverlay").addEventListener("pointerdown", (e) => {
+      if (!state.regionMode) return;
+      const rect = $("regionOverlay").getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      dragStart = {
+        x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+        y: Math.max(0, Math.min(rect.height, e.clientY - rect.top)),
+        rect,
+      };
+      $("regionOverlay").setPointerCapture(e.pointerId);
+      const box = $("regionBox");
+      box.style.display = "block";
+      box.style.left = `${dragStart.x}px`;
+      box.style.top = `${dragStart.y}px`;
+      box.style.width = "0px";
+      box.style.height = "0px";
+    });
+    $("regionOverlay").addEventListener("pointermove", (e) => {
+      if (!dragStart) return;
+      const { rect } = dragStart;
+      const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const x = Math.min(dragStart.x, curX);
+      const y = Math.min(dragStart.y, curY);
+      const w = Math.abs(curX - dragStart.x);
+      const h = Math.abs(curY - dragStart.y);
+      const box = $("regionBox");
+      box.style.left = `${x}px`;
+      box.style.top = `${y}px`;
+      box.style.width = `${w}px`;
+      box.style.height = `${h}px`;
+    });
+    $("regionOverlay").addEventListener("pointerup", (e) => {
+      if (!dragStart) return;
+      const { rect } = dragStart;
+      const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const x = Math.min(dragStart.x, curX) / rect.width;
+      const y = Math.min(dragStart.y, curY) / rect.height;
+      const w = Math.abs(curX - dragStart.x) / rect.width;
+      const h = Math.abs(curY - dragStart.y) / rect.height;
+      dragStart = null;
+      if (w < 0.03 || h < 0.03) {
+        state.selectedCrop = null;
+        $("regionBox").style.display = "none";
+        $("regionBarText").textContent = "Selection too small — drag a larger box over the target area.";
+      } else {
+        state.selectedCrop = { x, y, w, h };
+        $("regionBarText").textContent =
+          `Selected ${Math.round(w * 100)}% × ${Math.round(h * 100)}% region — ready for 2048² detail pass.`;
+      }
+      updateButtons();
+    });
+
+    $("vectorizeBtn").addEventListener("click", () => startVectorize("fresh"));
+    $("continueBtn").addEventListener("click", () => startVectorize("continue"));
+    $("refineBtn").addEventListener("click", () => startVectorize("refine"));
+    $("undoRefineBtn").addEventListener("click", () => {
+      if (!state.prevSvg) return;
+      state.rawText = state.prevSvg;
+      state.prevSvg = null;
+      scheduleRender(true);
+      updateButtons();
+      setStatus("Reverted to previous SVG", "ok");
+    });
+    $("stopBtn").addEventListener("click", stopGeneration);
+
+    $("codePane").addEventListener("input", () => {
+      state.rawText = $("codePane").value;
+      renderSvgText(state.rawText);
+    });
+    $("codePane").addEventListener("scroll", () => {
+      const el = $("codePane");
+      state.codeAutoScroll = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    });
+    $("bgSelect").addEventListener("change", (e) => {
+      $("canvasStage").className = "canvas-stage " + e.target.value;
+    });
+
+    $("cropAspectBtn").addEventListener("click", () => {
+      state.cropAspect = !state.cropAspect;
+      $("cropAspectBtn").classList.toggle("active-tool", state.cropAspect);
+      scheduleRender(true);
+    });
+    $("minifyBtn").addEventListener("click", () => {
+      state.minifyExport = !state.minifyExport;
+      $("minifyBtn").classList.toggle("active-tool", state.minifyExport);
+      scheduleRender(true);
+    });
+
+    $("copyBtn").addEventListener("click", async () => {
+      if (!state.rawText) return;
+      await navigator.clipboard.writeText(getExportSvg(state.rawText));
+      $("copyBtn").textContent = "Copied";
+      setTimeout(() => ($("copyBtn").textContent = "Copy"), 1200);
+    });
+    $("downloadBtn").addEventListener("click", () => {
+      if (!state.rawText) return;
+      const blob = new Blob([getExportSvg(state.rawText)], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = state.imageFilename.replace(/\.[^.]+$/, "") + ".svg";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    async function init() {
+      await loadLocalModels();
+      const params = new URLSearchParams(location.search);
+      const autostartId = params.get("autostart");
+      const tempParam = params.get("temp");
+      if (tempParam !== null && !Number.isNaN(parseFloat(tempParam))) {
+        state.temp = parseFloat(tempParam);
+        [...$("tempSeg").children].forEach((b) =>
+          b.classList.toggle("active", parseFloat(b.dataset.temp) === state.temp)
+        );
+      }
+      if (autostartId) {
+        state.imageId = autostartId;
+        state.imageFilename = params.get("filename") || "output.svg";
+        $("inputPreview").src = `/api/image/${autostartId}`;
+        $("inputPreview").style.display = "block";
+        $("dropPrompt").style.display = "none";
+        $("clearImgBtn").style.display = "flex";
+        $("imgMeta").textContent = `${state.imageFilename} · 2048² canvas`;
+        $("imgMeta").style.display = "block";
+        updateButtons();
+        startVectorize("fresh");
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
